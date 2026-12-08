@@ -17,6 +17,7 @@ const staticRoutes: { path: string; changeFrequency: MetadataRoute.Sitemap[numbe
   { path: "/kontakt", changeFrequency: "yearly", priority: 0.5 },
   { path: "/vprasanja", changeFrequency: "monthly", priority: 0.6 },
   { path: "/novice", changeFrequency: "weekly", priority: 0.7 },
+  { path: "/klubska-tekmovanja", changeFrequency: "monthly", priority: 0.4 },
   { path: "/pogoji", changeFrequency: "yearly", priority: 0.3 },
   { path: "/zasebnost", changeFrequency: "yearly", priority: 0.3 },
 ];
