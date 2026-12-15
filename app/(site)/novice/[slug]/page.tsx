@@ -103,6 +103,35 @@ export default async function BlogPostPage({ params }: Props) {
     year: "numeric",
   });
 
+  const articleBody = (
+    <>
+      {/* Featured image */}
+      {featuredImageUrl && (
+        <figure className="mb-10 -mx-6 md:mx-0">
+          <Image
+            src={featuredImageUrl}
+            alt={post.featuredImage?.alt || post.title}
+            width={1200}
+            height={675}
+            className="w-full h-auto"
+            priority
+            sizes="(max-width: 768px) 100vw, 768px"
+          />
+          {post.featuredImage?.caption && (
+            <figcaption className="mt-2 px-6 md:px-0 text-center text-sm italic leading-relaxed text-muted-text">
+              {post.featuredImage.caption}
+            </figcaption>
+          )}
+        </figure>
+      )}
+
+      {/* Body */}
+      <div className="text-body font-body">
+        <PortableTextRenderer value={signup ? post.body.filter((block) => block !== signup) : post.body} />
+      </div>
+    </>
+  );
+
   return (
     <>
       <article className="max-w-3xl mx-auto px-6 py-16">
@@ -156,37 +185,7 @@ export default async function BlogPostPage({ params }: Props) {
             {post.intro}
           </p>
         )}
-        {signup && (
-          <a href={"#" + y40.anchor} className="mb-8 inline-block font-medium text-navy underline decoration-gold underline-offset-4">
-            Na prijavo ↓
-          </a>
-        )}
-
-        {/* Featured image */}
-        {featuredImageUrl && (
-          <figure className="mb-10 -mx-6 md:mx-0">
-            <Image
-              src={featuredImageUrl}
-              alt={post.featuredImage?.alt || post.title}
-              width={1200}
-              height={675}
-              className="w-full h-auto"
-              priority
-              sizes="(max-width: 768px) 100vw, 768px"
-            />
-            {post.featuredImage?.caption && (
-              <figcaption className="mt-2 px-6 md:px-0 text-center text-sm italic leading-relaxed text-muted-text">
-                {post.featuredImage.caption}
-              </figcaption>
-            )}
-          </figure>
-        )}
-
-        {/* Body */}
-        <div className="text-body font-body">
-          <PortableTextRenderer value={signup ? post.body.filter((block) => block !== signup) : post.body} />
-          {signup && <Y40Signup preview={!!preview} />}
-        </div>
+        {signup ? <Y40Signup preview={!!preview}>{articleBody}</Y40Signup> : articleBody}
       </article>
 
       {/* Related posts */}

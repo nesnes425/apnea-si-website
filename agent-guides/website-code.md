@@ -76,7 +76,7 @@ would add unnecessary delay.
 The Sanity post `y40-performance-delavnica-in-izlet-2027` uses its existing CTA.
 Only this post and a button targeting `#prijava-y40` activate the embedded
 form in production. Keep the existing CTA intact until the code is live and the
-writer is ready. The form replaces the CTA and adds a shortcut below the intro.
+writer is ready. The form replaces the CTA and also appears below the intro. Both positions share the same inputs, availability and submission state.
 Never publish the anchor on an older deployment.
 
 - `components/blocks/Y40Signup.tsx` calls `lib/y40/actions.ts`. There is no
@@ -124,8 +124,8 @@ Release under the site's approval rules:
 3. After the approved website release, verify the target IDs and existing count.
    At approved cutover, stop the old Google Form from accepting responses, let
    pending rows settle, and check the count again. Set `Y40_OPEN=true`, verify
-   availability, then publish the reviewed Sanity draft. Check both the shortcut
-   and native form. Verify the first real entry privately in the response tab.
+   availability, then publish the reviewed Sanity draft. Check both form positions
+   and the shared input state. Verify the first real entry privately in the response tab.
 4. To pause, set `Y40_OPEN=false`. Before restoring any older intake, reconcile
    all Sheet registrations. Google Forms cannot count native registrations.
 
