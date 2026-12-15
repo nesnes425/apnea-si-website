@@ -5,6 +5,9 @@ import { createImageUrlBuilder } from "@sanity/image-url";
 import { sanityClient } from "@/lib/sanity/client";
 import { getBlogPost, getRelatedPosts } from "@/lib/sanity/queries";
 import { PortableTextRenderer } from "@/components/blocks/PortableTextRenderer";
+import { Y40Signup } from "@/components/blocks/Y40Signup";
+import { siteConfig } from "@/lib/config";
+import { localY40Preview, y40DeployPreview } from "@/lib/y40/preview";
 import type { BlogPost } from "@/lib/sanity/types";
 import type { Metadata } from "next";
 
@@ -67,6 +70,17 @@ export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
   const post = await getBlogPost(slug);
   if (!post) notFound();
+
+  // The registration link in this specific Sanity post is the switch for the form.
+  const y40 = siteConfig.y40;
+  const signup = post._id === y40.postId && post.body?.find((block) => {
+    if (block._type !== "cta") return false;
+    // Review the layout before the Sanity draft is published.
+    if (y40DeployPreview() && block._key === "cta1") return true;
+    return "buttons" in block && Array.isArray(block.buttons) &&
+      block.buttons.some((button) => button?.href === "#" + y40.anchor);
+  });
+  const preview = signup && (y40DeployPreview() || await localY40Preview());
 
   const relatedPosts = await getRelatedPosts(
     post._id,
@@ -142,6 +156,11 @@ export default async function BlogPostPage({ params }: Props) {
             {post.intro}
           </p>
         )}
+        {signup && (
+          <a href={"#" + y40.anchor} className="mb-8 inline-block font-medium text-navy underline decoration-gold underline-offset-4">
+            Na prijavo ↓
+          </a>
+        )}
 
         {/* Featured image */}
         {featuredImageUrl && (
@@ -165,7 +184,8 @@ export default async function BlogPostPage({ params }: Props) {
 
         {/* Body */}
         <div className="text-body font-body">
-          <PortableTextRenderer value={post.body} />
+          <PortableTextRenderer value={signup ? post.body.filter((block) => block !== signup) : post.body} />
+          {signup && <Y40Signup preview={!!preview} />}
         </div>
       </article>
 
