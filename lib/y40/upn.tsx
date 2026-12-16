@@ -18,8 +18,8 @@ export async function upnPdf(p: Payment, payer: string) {
       <View style={{flexDirection:"row",justifyContent:"space-between",marginBottom:24}}>
         <View style={{width:350}}>
           <Text style={{fontSize:13,color:"#304a96"}}>APNEA.SI   /   Y-40   /   FEBRUAR 2027</Text>
-          <Text style={{fontSize:25,marginTop:8}}>Plačilni nalog UPN</Text>
-          <Text style={{fontSize:18,color:"#304a96"}}>{p.full}</Text>
+          <Text style={{fontSize:25,lineHeight:1.3,marginTop:8,marginBottom:8}}>Plačilni nalog UPN</Text>
+          <Text style={{fontSize:18,lineHeight:1.3,color:"#304a96"}}>{p.full}</Text>
         </View>
         <View style={{alignItems:"center"}}>
           <Svg width={102} height={102} viewBox="0 0 85 85">

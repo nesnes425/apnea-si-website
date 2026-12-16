@@ -22,7 +22,7 @@ export async function reply(data: {fullName:string; email:string; program:Progra
     lines.push(label+"\n"+url);
     blocks.push('<p><a style="color:#304a96" href="'+url+'">'+label+'</a></p>');
   }
-  paragraph(/^[\p{L}\p{M}'’-]+$/u.test(first) ? "Živjo, "+first+"," : "Živjo,");
+  paragraph(/^[\p{L}\p{M}'’-]+$/u.test(first) ? "Živjo "+first+"," : "Živjo,");
   paragraph("iskrena hvala za prijavo na "+p.label+" v Y-40! Zelo se veselim skupnih potopov.");
   heading("Plačilo in potrditev prijave");
   paragraph("V prilogi vam pošiljam plačilni nalog UPN s kodo QR za celotno prijavnino v višini "+p.full+". Poravnate jo lahko v celoti ali v dveh enakih obrokih.");

@@ -30,7 +30,8 @@ test("internal notification first, personalized UPN only for real registrations"
       assert.deepEqual(body.to, [{email:applicant.email}]);
       assert.equal(body.replyTo.email,"info@apnea.si");
       assert.ok(!body.htmlContent.includes("opomba"));
-      assert.ok(body.textContent.includes("Živjo, Tina,"));
+      assert.ok(body.textContent.includes("Živjo Tina,"));
+      assert.ok(body.htmlContent.includes("Živjo Tina,"));
       assert.match(body.textContent,/Prijava je potrjena, ko prejmemo akontacijo/);
       assert.equal(body.attachment.length,1);
       assert.equal(Buffer.from(body.attachment[0].content,"base64").subarray(0,4).toString(),"%PDF");
