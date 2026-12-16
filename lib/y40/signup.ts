@@ -1,3 +1,8 @@
+import { createHash } from "node:crypto";
+import { BrevoRequestError, sendTransactionalEmailWithReceipt } from "@/lib/brevo/client";
+import { siteConfig } from "@/lib/config";
+import { supabase } from "@/lib/portal/http";
+import { escapeHtml } from "@/lib/utils";
 import { z } from "zod";
 
 export const signup = z.object({
@@ -11,33 +16,74 @@ export const signup = z.object({
 });
 
 type Input = z.output<typeof signup>;
-type Request = { action: "availability" } | { action: "register"; entry: Input };
-type Config = { url: string; secret: string; preview?: boolean };
-const results = z.object({
-  status: z.enum(["open", "full", "saved", "invalid", "unavailable"]),
-});
-export type Status = z.infer<typeof results>["status"];
+export type Status = "open" | "full" | "saved" | "invalid" | "unavailable";
+type Result = { status: string; ticket?: string };
 
-export async function callSheet(request: Request, config: Config): Promise<Status> {
-  const validUrl = config.preview
-    ? config.url === "http://127.0.0.1:41740/"
-    : /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(config.url);
-  if (!validUrl || config.secret.length < 32) return "unavailable";
+async function booking(operation: string, identity_hash?: string, chosen?: string, ticket?: string) {
+  const key = process.env.PORTAL_SUPABASE_SERVICE_KEY;
+  if (!key || !process.env.BREVO_API_KEY || !process.env.BREVO_FROM_NAME || !process.env.BREVO_FROM_EMAIL) {
+    throw new Error("Missing Y-40 notification configuration");
+  }
+  return supabase<Result>("/rest/v1/rpc/y40_2027_mail", key, { operation, identity_hash, chosen, ticket });
+}
+
+export async function availability(): Promise<Status> {
   try {
-    const response = await fetch(config.url, {
-      method: "POST",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...request, secret: config.secret }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!response.ok) return "unavailable";
-    const { status } = results.parse(await response.json());
-    if (request.action === "register" && status === "open") return "unavailable";
-    if (request.action === "availability" && status !== "open" && status !== "full") return "unavailable";
-    return status;
+    const { status } = await booking("availability");
+    return status === "open" || status === "full" ? status : "unavailable";
   } catch {
-    // A timeout may happen after a write. Retrying the same details is safe.
+    return "unavailable";
+  }
+}
+
+function notification(data: Input, ticket: string) {
+  const program = siteConfig.y40.options.find(o => o.id === data.program)!;
+  const test = data.email.toLowerCase().endsWith("@example.invalid");
+  const fields = [
+    ["ID prijave", ticket],
+    ["Čas prijave", new Date().toLocaleString("sl-SI", { timeZone: "Europe/Ljubljana" })],
+    ["Ime in priimek", data.fullName],
+    ["E-naslov", data.email],
+    ["Program", program.label],
+    ["Termin", program.when],
+    ["Komentar", data.comment || "—"],
+  ];
+  return {
+    to: { email: "info@apnea.si" },
+    subject: test ? "TEST – Y-40" : "Y-40 2027 – prijava – " + program.label,
+    replyTo: test ? undefined : { email: data.email },
+    text: fields.map(([k, v]) => k + ": " + v).join("\n"),
+    html: fields.map(([k, v]) => "<p><strong>" + k + ":</strong> " +
+      escapeHtml(v).replace(/\r?\n/g, "<br>") + "</p>").join(""),
+    idempotencyKey: ticket,
+    tags: ["y40-2027"],
+  };
+}
+
+export async function register(data: Input): Promise<Status> {
+  if (data.email.toLowerCase().endsWith(".invalid") &&
+      (data.email !== "test-y40-2027@example.invalid" || data.program !== "izlet" || data.fullName !== "Test Prijava")) return "invalid";
+  const identity = [data.program, data.email, data.fullName].map(
+    v => v.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim()
+  );
+  const hash = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+  try {
+    const { status, ticket } = await booking("reserve", hash, data.program);
+    if (status === "full" || status === "saved") return status;
+    if (status !== "send" || !ticket) return "unavailable";
+    try {
+      await sendTransactionalEmailWithReceipt(notification(data, ticket));
+    } catch (e) {
+      // A timeout can follow acceptance. Keep the reservation and reuse its key.
+      if (e instanceof BrevoRequestError && e.providerCode === "duplicate_parameter") return "unavailable";
+      if (e instanceof BrevoRequestError && [400, 401, 403, 422, 429].includes(e.status)) {
+        await booking("rejected", hash, data.program, ticket);
+      }
+      return "unavailable";
+    }
+    const result = await booking("sent", hash, data.program, ticket);
+    return result.status === "saved" ? "saved" : "unavailable";
+  } catch {
     return "unavailable";
   }
 }
