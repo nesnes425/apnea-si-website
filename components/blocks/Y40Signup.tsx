@@ -4,30 +4,18 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/lib/config";
-import { submitY40, y40Availability } from "@/lib/y40/actions";
+import { submitY40 } from "@/lib/y40/actions";
 
 const { y40, email } = siteConfig;
 
 export function Y40Signup({ preview, children }: { preview: boolean; children: ReactNode }) {
   const [fields, setFields] = useState({ fullName: "", email: "", comment: "" });
   const [activeForm, setActiveForm] = useState(y40.anchor + "-form");
-  const [availability, setAvailability] = useState<"loading" | "open" | "full" | "unavailable">("loading");
   const [selected, setSelected] = useState("");
   const [sending, setSending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
-  const [retry, setRetry] = useState(0);
   const message = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    y40Availability().then((status) => {
-      if (active) setAvailability(status === "open" || status === "full" ? status : "unavailable");
-    }).catch(() => {
-      if (active) setAvailability("unavailable");
-    });
-    return () => { active = false; };
-  }, [retry]);
 
   useEffect(() => {
     if (error || saved) message.current?.focus();
@@ -44,10 +32,6 @@ export function Y40Signup({ preview, children }: { preview: boolean; children: R
       const status = await submitY40(data);
       if (status === "saved") {
         setSaved(true);
-      } else if (status === "full") {
-        setAvailability("full");
-        setSelected("");
-        setError("Zadnje mesto na Performance delavnici se je pravkar zapolnilo. Če želite, se lahko prijavite na izlet.");
       } else if (status === "invalid") {
         setError("Vpišite ime in priimek, preverite e-naslov in izberite program.");
       } else {
@@ -60,8 +44,7 @@ export function Y40Signup({ preview, children }: { preview: boolean; children: R
     }
   }
 
-  const full = availability === "full";
-  // Both positions share one draft, availability check and submission.
+  // Both positions share one draft and submission.
   function renderSignup(anchor: string) {
     return (
       <section id={anchor} aria-labelledby={anchor + "-title"} className="my-10 scroll-mt-24 border border-border-custom bg-surface p-5 sm:p-8">
@@ -75,13 +58,6 @@ export function Y40Signup({ preview, children }: { preview: boolean; children: R
               selected === "performance" ? "Hvala! Prejeli smo vašo prijavo na Performance delavnico." :
                 "Hvala! Prejeli smo vašo prijavo na enodnevni izlet."}
           </p>
-        ) : availability === "loading" ? (
-          <p role="status">Preverjamo prosta mesta …</p>
-        ) : availability === "unavailable" ? (
-          <div role="alert">
-            <p className="mb-4">Trenutno ne moremo preveriti prostih mest. Poskusite znova ali nam pišite na <a className="underline" href={"mailto:" + email}>{email}</a>.</p>
-            <Button type="button" onClick={() => { setAvailability("loading"); setRetry(retry + 1); }}>Poskusi znova</Button>
-          </div>
         ) : (
           <form id={anchor + "-form"} onSubmit={send} aria-busy={sending}>
             <fieldset disabled={sending} className="space-y-5">
@@ -96,20 +72,14 @@ export function Y40Signup({ preview, children }: { preview: boolean; children: R
               </div>
               <fieldset aria-label="Delavnica ali izlet">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {y40.options.map((option) => {
-                    const disabled = full && option.id === "performance";
-                    return (
-                      <label key={option.id} className="flex items-center gap-3 border border-border-custom bg-white p-4 text-navy has-checked:border-navy has-disabled:cursor-not-allowed has-disabled:bg-surface cursor-pointer">
-                        <input type="radio" name="program" required value={option.id} disabled={disabled}
-                          checked={selected === option.id} onChange={() => { setSelected(option.id); setError(""); }}
-                          className="size-4 shrink-0 accent-navy" />
-                        <span>
-                          <strong className="block font-medium">{option.label}</strong>
-                          {disabled && <span className="block text-sm font-medium">Vsa mesta so zasedena.</span>}
-                        </span>
-                      </label>
-                    );
-                  })}
+                  {y40.options.map((option) => (
+                    <label key={option.id} className="flex items-center gap-3 border border-border-custom bg-white p-4 text-navy has-checked:border-navy cursor-pointer">
+                      <input type="radio" name="program" required value={option.id}
+                        checked={selected === option.id} onChange={() => { setSelected(option.id); setError(""); }}
+                        className="size-4 shrink-0 accent-navy" />
+                      <strong className="font-medium">{option.label}</strong>
+                    </label>
+                  ))}
                 </div>
               </fieldset>
               <div>

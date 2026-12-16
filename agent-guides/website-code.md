@@ -74,26 +74,18 @@ would add unnecessary delay.
 ### Y-40 event in February 2027
 
 Only this event's Sanity CTA with href `#prijava-y40` activates both positions
-of the same form. Keep the existing Google Form link until the site release and
-counter are verified. Stop the old intake and count existing Performance rows at
-cutover. The migration includes one legacy seat. If the count changed, reconcile
-before switching. To pause, remove the anchor from the CTA and stop intake before
-restoring any alternative. Never enable both intakes.
+of the same form. Both programs remain available until the organizer updates
+the notice. There is no seat counter. This sends a single internal email via
+Brevo to info@apnea.si with reply-to set to the applicant. Success requires
+a Brevo message ID. No applicant email, contact list, database, or spreadsheet
+write. Katarina transfers the fields from mail. Retire the Google Form after
+verifying the new flow. Preserve all prior responses.
 
-- No Sheets writer or Apps Script. Send one internal Brevo notification to
-  info@apnea.si with reply-to set to the applicant. No contact list or applicant
-  email. Katarina transfers the fields from mail, deduplicating on ID prijave.
-- Apply `supabase/migrations/20261216081500_y40_mail.sql`. The service-only
-  RPC uses existing portal and Brevo credentials. Only the program, fingerprint,
-  UUID and timestamps are retained in the counter. Performance is capped at
-  12 including the legacy seat. The trip is open. An explicit rejection releases
-  the claim. If a timeout leaves sent_at empty, check Brevo before releasing a
-  seat. Match the ID in the notification. Sheet edits do not change capacity.
 - Verify with `node --import tsx --test lib/y40/signup.test.ts`. Vercel Preview
   and localhost (`Y40_LOCAL_PREVIEW=true`) simulate only @example.invalid input.
   Never send live test email without permission. An approved delivery check uses
   Test Prijava, test-y40-2027@example.invalid, izlet, subject TEST – Y-40.
-  It consumes no Performance seat. Never transfer this message to the sheet.
+  Never transfer this message to the sheet.
 
 Course launch flow is manual signup, not visible Stripe payment:
 
