@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { sendTransactionalEmailWithReceipt } from "@/lib/brevo/client";
+import { siteConfig } from "@/lib/config";
+import { escapeHtml } from "@/lib/utils";
 import { z } from "zod";
 
 export const signup = z.object({
@@ -6,38 +10,42 @@ export const signup = z.object({
   email: z.string().trim().max(254).pipe(z.email()),
   program: z.enum(["performance", "izlet"]),
   comment: z.string().trim().max(1500).default(""),
-  // Spam trap. Never include it in the spreadsheet request.
+  // Spam trap.
   website: z.literal("").optional(),
 });
 
 type Input = z.output<typeof signup>;
-type Request = { action: "availability" } | { action: "register"; entry: Input };
-type Config = { url: string; secret: string; preview?: boolean };
-const results = z.object({
-  status: z.enum(["open", "full", "saved", "invalid", "unavailable"]),
-});
-export type Status = z.infer<typeof results>["status"];
+export type Status = "saved" | "invalid" | "unavailable";
+function notification(data: Input, ticket: string) {
+  const program = siteConfig.y40.options.find(o => o.id === data.program)!;
+  const test = data.email.toLowerCase().endsWith("@example.invalid");
+  const fields = [
+    ["ID prijave", ticket],
+    ["Čas prijave", new Date().toLocaleString("sl-SI", { timeZone: "Europe/Ljubljana" })],
+    ["Ime in priimek", data.fullName],
+    ["E-naslov", data.email],
+    ["Program", program.label],
+    ["Termin", program.when],
+    ["Komentar", data.comment || "—"],
+  ];
+  return {
+    to: { email: "info@apnea.si" },
+    subject: test ? "TEST – Y-40" : "Y-40 2027 – prijava – " + program.label,
+    replyTo: test ? undefined : { email: data.email },
+    text: fields.map(([k, v]) => k + ": " + v).join("\n"),
+    html: fields.map(([k, v]) => "<p><strong>" + k + ":</strong> " +
+      escapeHtml(v).replace(/\r?\n/g, "<br>") + "</p>").join(""),
+    idempotencyKey: ticket,
+    tags: ["y40-2027"],
+  };
+}
 
-export async function callSheet(request: Request, config: Config): Promise<Status> {
-  const validUrl = config.preview
-    ? config.url === "http://127.0.0.1:41740/"
-    : /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(config.url);
-  if (!validUrl || config.secret.length < 32) return "unavailable";
+export async function register(data: Input): Promise<Status> {
   try {
-    const response = await fetch(config.url, {
-      method: "POST",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...request, secret: config.secret }),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!response.ok) return "unavailable";
-    const { status } = results.parse(await response.json());
-    if (request.action === "register" && status === "open") return "unavailable";
-    if (request.action === "availability" && status !== "open" && status !== "full") return "unavailable";
-    return status;
+    await sendTransactionalEmailWithReceipt(notification(data, randomUUID()));
+    return "saved";
   } catch {
-    // A timeout may happen after a write. Retrying the same details is safe.
+    // Do not log personal details or provider errors containing form data.
     return "unavailable";
   }
 }

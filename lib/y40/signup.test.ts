@@ -1,11 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { callSheet, signup } from "./signup";
-import { sandbox, testSecret } from "../../scripts/y40-sandbox.mjs";
+import { register, signup } from "./signup";
 
 const entry = { fullName: "Tina Čop", email: "tina@example.invalid", program: "performance" as const, comment: "" };
-const check = { action: "availability" };
-const add = (data = {}) => ({ action: "register", entry: { ...entry, ...data } });
 
 test("required fields, empty optional comment, payload limits and honeypot", () => {
   for (const invalid of [{ fullName: "Tina" }, { fullName: "   " }, { email: "x" }, { website: "spam" },
@@ -15,58 +12,41 @@ test("required fields, empty optional comment, payload limits and honeypot", () 
   assert.equal(signup.parse({ ...entry, comment: undefined }).comment, "");
 });
 
-test("old entries count, a second simultaneous writer cannot acquire the lock, only Performance fills", () => {
-  const { rows, request, lock } = sandbox(11);
-  assert.equal(request(check).status, "open");
-  assert.equal(lock.tryLock(), true);
-  assert.equal(request(add()).status, "unavailable");
-  lock.releaseLock();
-  assert.equal(request(add()).status, "saved");
-  assert.equal(request(check).status, "full");
-  assert.equal(request(add({ fullName: "TINA  Čop", email: "Tina@example.invalid" })).status, "saved");
-  assert.equal(rows.length, 13);
-  assert.equal(request(add({ fullName: "Lana Čop" })).status, "full");
-  assert.equal(request(add({ program: "izlet" })).status, "saved");
-  assert.equal(rows.length, 14);
-  assert.equal(request(check).status, "full");
-});
-
-test("only A, B, C, E and G are populated, formulas remain text and family members can share an email", () => {
-  const { rows, request } = sandbox(0);
-  assert.equal(request(check).status, "open");
-  assert.equal(rows[0].length, 6);
-  assert.equal(request(add({ comment: "=A1" })).status, "saved");
-  assert.equal(rows[0][6], "Komentar");
-  assert.deepEqual(rows[1].slice(1), [entry.email, entry.fullName, "",
-    "Performance delavnica, 7.–8. februar 2027", "", "'=A1"]);
-  assert.equal(request(add({ fullName: "Ana Čop" })).status, "saved");
-  assert.equal(rows.length, 3);
-});
-
-test("bad authentication, closed signups, unexpected destination or headings cannot write", () => {
-  const { rows, props, request } = sandbox(0);
-  assert.equal(request({ ...add(), secret: "bad" }).status, "unavailable");
-  assert.equal(request(add({ program: "other" })).status, "invalid");
-  props.Y40_OPEN = "false";
-  assert.equal(request(add()).status, "unavailable");
-  props.Y40_OPEN = "true";
-  props.Y40_TAB_ID = "2";
-  assert.equal(request(add()).status, "unavailable");
-  props.Y40_TAB_ID = "1";
-  rows[0][6] = "Existing";
-  assert.equal(request(add()).status, "unavailable");
-  assert.equal(rows.length, 1);
-});
-
-test("the server never treats an unavailable or malformed response as a registration", async t => {
-  const mock = t.mock.method(globalThis, "fetch", async () => Response.json({ status: "open" }));
-  const payload = { action: "register" as const, entry };
-  const config = { url: "https://script.google.com/macros/s/test/exec", secret: testSecret };
-  assert.equal(await callSheet(payload, { ...config, url: "https://example.invalid" }), "unavailable");
-  assert.equal(mock.mock.callCount(), 0);
-  assert.equal(await callSheet(payload, config), "unavailable");
+test("either program sends only to info@apnea.si, no database, Sheets or contact writes", async t => {
+  for (const [k,v] of Object.entries({
+    BREVO_API_KEY: "fake", BREVO_FROM_EMAIL: "info@apnea.si", BREVO_FROM_NAME: "Apnea.Si"
+  })) {
+    const old = process.env[k];
+    process.env[k] = v;
+    t.after(() => { if (old === undefined) delete process.env[k]; else process.env[k] = old; });
+  }
+  const applicant = { ...entry, email: "tina@example.org", comment: "<img> & opomba" };
+  const mock = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    assert.equal(url, "https://api.brevo.com/v3/smtp/email");
+    assert.deepEqual(body.to, [{email:"info@apnea.si"}]);
+    assert.ok(body.headers.idempotencyKey);
+    if (body.subject === "TEST – Y-40") {
+      assert.equal(body.replyTo, undefined);
+      assert.match(body.textContent, /Enodnevni izlet/);
+    } else {
+      assert.equal(body.replyTo.email, applicant.email);
+      for (const value of [applicant.email, applicant.fullName, applicant.comment]) {
+        assert.ok(body.textContent.includes(value));
+      }
+      assert.match(body.htmlContent, /&lt;img&gt; &amp; opomba/);
+      assert.match(body.subject, /Performance delavnica|Enodnevni izlet/);
+    }
+    return Response.json({messageId: "test"});
+  });
+  for (let i=0; i<13; i++) assert.equal(await register(applicant), "saved");
+  assert.equal(await register({...applicant, program:"izlet"}), "saved");
+  assert.equal(await register({...entry,program:"izlet"}), "saved");
+  assert.equal(mock.mock.callCount(),15);
+  mock.mock.mockImplementation(async () => Response.json({}));
+  assert.equal(await register(applicant),"unavailable");
+  mock.mock.mockImplementation(async () => Response.json({}, {status:400}));
+  assert.equal(await register(applicant),"unavailable");
   mock.mock.mockImplementation(async () => { throw Error("timeout"); });
-  assert.equal(await callSheet(payload, config), "unavailable");
-  mock.mock.mockImplementation(async () => Response.json({ status: "saved" }));
-  assert.equal(await callSheet(payload, config), "saved");
+  assert.equal(await register(applicant),"unavailable");
 });
