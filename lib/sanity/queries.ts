@@ -1,4 +1,6 @@
-import { sanityClient, sanityFreshClient } from "./client";
+import { sanityClient, sanityFreshClient, sanityWriteClient } from "./client";
+import { siteConfig } from "../config";
+import { localY40Preview } from "../y40/preview";
 import type {
   BlogPost,
   CourseDepthSession,
@@ -147,7 +149,11 @@ export async function getBlogPosts(
 }
 
 export async function getBlogPost(slug: string): Promise<BlogPost | null> {
-  return sanityClient.fetch(
+  const preview = slug === siteConfig.y40.slug && await localY40Preview();
+  const client = preview
+    ? sanityWriteClient.withConfig({ perspective: "drafts", useCdn: false })
+    : sanityClient;
+  return client.fetch(
     `*[_type == "blogPost" && slug.current == $slug][0] {
       _id,
       title,

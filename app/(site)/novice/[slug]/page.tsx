@@ -5,6 +5,9 @@ import { createImageUrlBuilder } from "@sanity/image-url";
 import { sanityClient } from "@/lib/sanity/client";
 import { getBlogPost, getRelatedPosts } from "@/lib/sanity/queries";
 import { PortableTextRenderer } from "@/components/blocks/PortableTextRenderer";
+import { Y40Signup } from "@/components/blocks/Y40Signup";
+import { siteConfig } from "@/lib/config";
+import { localY40Preview, y40DeployPreview } from "@/lib/y40/preview";
 import type { BlogPost } from "@/lib/sanity/types";
 import type { Metadata } from "next";
 
@@ -68,6 +71,17 @@ export default async function BlogPostPage({ params }: Props) {
   const post = await getBlogPost(slug);
   if (!post) notFound();
 
+  // The registration link in this specific Sanity post is the switch for the form.
+  const y40 = siteConfig.y40;
+  const signup = post._id === y40.postId && post.body?.find((block) => {
+    if (block._type !== "cta") return false;
+    // Review the layout before the Sanity draft is published.
+    if (y40DeployPreview() && block._key === "cta1") return true;
+    return "buttons" in block && Array.isArray(block.buttons) &&
+      block.buttons.some((button) => button?.href === "#" + y40.anchor);
+  });
+  const preview = signup && (y40DeployPreview() || await localY40Preview());
+
   const relatedPosts = await getRelatedPosts(
     post._id,
     post.categories || [],
@@ -88,6 +102,35 @@ export default async function BlogPostPage({ params }: Props) {
     month: "long",
     year: "numeric",
   });
+
+  const articleBody = (
+    <>
+      {/* Featured image */}
+      {featuredImageUrl && (
+        <figure className="mb-10 -mx-6 md:mx-0">
+          <Image
+            src={featuredImageUrl}
+            alt={post.featuredImage?.alt || post.title}
+            width={1200}
+            height={675}
+            className="w-full h-auto"
+            priority
+            sizes="(max-width: 768px) 100vw, 768px"
+          />
+          {post.featuredImage?.caption && (
+            <figcaption className="mt-2 px-6 md:px-0 text-center text-sm italic leading-relaxed text-muted-text">
+              {post.featuredImage.caption}
+            </figcaption>
+          )}
+        </figure>
+      )}
+
+      {/* Body */}
+      <div className="text-body font-body">
+        <PortableTextRenderer value={signup ? post.body.filter((block) => block !== signup) : post.body} />
+      </div>
+    </>
+  );
 
   return (
     <>
@@ -142,31 +185,7 @@ export default async function BlogPostPage({ params }: Props) {
             {post.intro}
           </p>
         )}
-
-        {/* Featured image */}
-        {featuredImageUrl && (
-          <figure className="mb-10 -mx-6 md:mx-0">
-            <Image
-              src={featuredImageUrl}
-              alt={post.featuredImage?.alt || post.title}
-              width={1200}
-              height={675}
-              className="w-full h-auto"
-              priority
-              sizes="(max-width: 768px) 100vw, 768px"
-            />
-            {post.featuredImage?.caption && (
-              <figcaption className="mt-2 px-6 md:px-0 text-center text-sm italic leading-relaxed text-muted-text">
-                {post.featuredImage.caption}
-              </figcaption>
-            )}
-          </figure>
-        )}
-
-        {/* Body */}
-        <div className="text-body font-body">
-          <PortableTextRenderer value={post.body} />
-        </div>
+        {signup ? <Y40Signup preview={!!preview}>{articleBody}</Y40Signup> : articleBody}
       </article>
 
       {/* Related posts */}

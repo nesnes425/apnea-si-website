@@ -7,6 +7,15 @@ export const minimaxIndividualSwimmingItem = {
 } as const;
 
 export const siteConfig = {
+  y40: {
+    postId: "921cbbd6-687f-479f-86fa-ffa89ff3c653",
+    slug: "y40-performance-delavnica-in-izlet-2027",
+    anchor: "prijava-y40",
+    options: [
+      { id: "performance", label: "Performance delavnica", when: "7. in 8. februarja 2027" },
+      { id: "izlet", label: "Enodnevni izlet", when: "8. februarja 2027, 12.00–16.00" },
+    ],
+  },
   name: "Apnea Slovenija",
   url: "https://www.apnea.si",
   email: "info@apnea.si",

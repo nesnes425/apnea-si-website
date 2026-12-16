@@ -255,6 +255,11 @@ confirmation before publishing.
 
 ## `blogPost` — Blog Posts
 
+For the February 2027 Y-40 post, changing the CTA to `#prijava-y40` enables
+the embedded website registration after the matching website release. Keep
+this draft unpublished until the [cutover checks](website-code.md#y-40-event-in-february-2027)
+are complete. Never put individual registrations in Sanity.
+
 Editable:
 
 - `title`

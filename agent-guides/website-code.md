@@ -71,6 +71,64 @@ would add unnecessary delay.
 
 ## Signup And Payment Routes
 
+### Y-40 event in February 2027
+
+The Sanity post `y40-performance-delavnica-in-izlet-2027` uses its existing CTA.
+Only this post and a button targeting `#prijava-y40` activate the embedded
+form in production. Keep the existing CTA intact until the code is live and the
+writer is ready. The form replaces the CTA and also appears below the intro. Both positions share the same inputs, availability and submission state.
+Never publish the anchor on an older deployment.
+
+- `components/blocks/Y40Signup.tsx` calls `lib/y40/actions.ts`. There is no
+  Google Forms submission, public Sanity participant data, mailing or payment.
+- The private standalone Apps Script uses `scripts/y40-sheet.gs`. The server
+  posts to the fixed Apps Script deployment. The client never sees credentials.
+  The only successful result is a flushed write or an existing matching row
+  (normalized name, email and program). Retries do not update a prior comment.
+- The response tab must retain the six original headers in A:F. The script
+  writes timestamp, email, full name, blank phone, program, blank course level
+  and optional comment. It adds G1 on the first write only when G is empty.
+  Keep the tab dedicated to registrations, including existing form submissions.
+  Every Performance entry counts towards 12. The trip has no cap. A script-wide
+  lock protects the read, capacity decision and append across server instances.
+  Do not run a second intake writer. An outage must never show a success message.
+
+Local test with the usual public Sanity settings and authorized local draft
+token (two terminals):
+
+```bash
+node scripts/y40-sandbox.mjs 1
+Y40_LOCAL_PREVIEW=true npm run dev -- --hostname 127.0.0.1
+```
+
+Use synthetic names and addresses ending in `@example.invalid`. The harness
+executes the same script against volatile rows. Use 11 as the seed to test the
+last place. Check duplicate submission, simultaneous requests and an open trip.
+Run `node --import tsx --test lib/y40/signup.test.ts`. Never enable the local
+flag on Vercel. Vercel Preview uses the published article and a synthetic UI
+demo at CTA `cta1`, without any Google requests. Review the unpublished text
+locally. A preview is not an end-to-end live write check.
+
+Release under the site's approval rules:
+
+1. With the owner and Neža, authorize the standalone script as a trusted editor
+   of the target Sheet. Set its private Script Properties `Y40_SHEET_ID` and
+   `Y40_TAB_ID` to the verified spreadsheet and numeric response tab ID.
+   Keep `Y40_OPEN=false` during setup. Set `Y40_SECRET` to a new random value
+   of at least 32 bytes. Keep editor access private. Do not copy secrets to chat.
+2. Deploy as a web app executing as the owner, accepting server POSTs without a
+   Google login. Authentication uses that secret. Set production-only Vercel
+   `Y40_SCRIPT_URL` (HTTPS /exec URL) and `Y40_SCRIPT_SECRET` (the same value).
+   Verify against a separate synthetic copy first, including G and the cap.
+   Do not use the production response tab for synthetic registrations.
+3. After the approved website release, verify the target IDs and existing count.
+   At approved cutover, stop the old Google Form from accepting responses, let
+   pending rows settle, and check the count again. Set `Y40_OPEN=true`, verify
+   availability, then publish the reviewed Sanity draft. Check both form positions
+   and the shared input state. Verify the first real entry privately in the response tab.
+4. To pause, set `Y40_OPEN=false`. Before restoring any older intake, reconcile
+   all Sheet registrations. Google Forms cannot count native registrations.
+
 Course launch flow is manual signup, not visible Stripe payment:
 
 - `app/(site)/tecaji/_components/BookingPage.tsx`
