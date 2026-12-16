@@ -48,6 +48,9 @@ export function upnPayload(plan: TuitionPlan) {
 function encodeTuitionQr(plan: TuitionPlan, sample = false) {
   // The generic preview must never turn into a payable banking instruction.
   const payload = sample ? "VZOREC - NI ZA PLACILO\nAPNEA.SI - vadnina 2026/27" : upnPayload(plan);
+  return encodePayment(payload);
+}
+function encodePayment(payload: string) {
   const qr = qrcodegen.QrCode.encodeSegments([
     qrcodegen.QrSegment.makeEci(4), qrcodegen.QrSegment.makeBytes(Array.from(iso88592(payload))),
   ], qrcodegen.QrCode.Ecc.MEDIUM, 15, 15, -1, false);
@@ -57,7 +60,12 @@ export function tuitionQrMatrix(plan: TuitionPlan, sample = false) {
   return encodeTuitionQr(plan, sample).qr;
 }
 export function tuitionQr(plan: TuitionPlan, sample = false) {
-  const {payload, qr} = encodeTuitionQr(plan, sample);
+  return qrVector(encodeTuitionQr(plan, sample));
+}
+export function paymentQr(payload: string) {
+  return qrVector(encodePayment(payload));
+}
+function qrVector({payload, qr}: ReturnType<typeof encodePayment>) {
   // Vector horizontal runs; four white modules on every edge. 85 x 85 modules
   // rendered at 102pt gives the standard 0.42333mm module pitch at print size.
   let path = "";

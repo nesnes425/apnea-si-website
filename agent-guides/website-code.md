@@ -75,11 +75,17 @@ would add unnecessary delay.
 
 Only this event's Sanity CTA with href `#prijava-y40` activates both positions
 of the same form. Both programs remain available until the organizer updates
-the notice. There is no seat counter. This sends a single internal email via
-Brevo to info@apnea.si with reply-to set to the applicant. Success requires
-a Brevo message ID. No applicant email, contact list, database, or spreadsheet
-write. Katarina transfers the fields from mail. Retire the Google Form after
-verifying the new flow. Preserve all prior responses.
+the notice. There is no seat counter. Brevo first accepts the registration for info@apnea.si, then sends the applicant
+a transactional receipt with the full UPN PDF. The internal notification includes
+the same RF reference. No contact list, database, or spreadsheet write.
+Katarina transfers registrations from email. A delivery review alert refers to an
+existing registration. Check Brevo logs before manually resending. Test addresses
+ending in @example.invalid only generate an internal test message.
+
+For all applicants use the approved club account and program price (375 EUR or
+120 EUR). The QR contains the full amount. Both equal instalments use the same
+reference. Receipt of at least half the fee confirms the place. Payment matching
+is manual. Do not treat a Brevo receipt as payment.
 
 - Verify with `node --import tsx --test lib/y40/signup.test.ts`. Vercel Preview
   and localhost (`Y40_LOCAL_PREVIEW=true`) simulate only @example.invalid input.

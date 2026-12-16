@@ -114,6 +114,7 @@ async function getMigratedSlugs(): Promise<string[]> {
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
+    "/novice/*": ["./public/fonts/Roboto-Regular.ttf"],
     "/api/tuition/plans": ["./public/fonts/Roboto-Regular.ttf"],
   },
   images: {

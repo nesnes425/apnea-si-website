@@ -12,7 +12,7 @@ test("required fields, empty optional comment, payload limits and honeypot", () 
   assert.equal(signup.parse({ ...entry, comment: undefined }).comment, "");
 });
 
-test("either program sends only to info@apnea.si, no database, Sheets or contact writes", async t => {
+test("internal notification first, personalized UPN only for real registrations", async t => {
   for (const [k,v] of Object.entries({
     BREVO_API_KEY: "fake", BREVO_FROM_EMAIL: "info@apnea.si", BREVO_FROM_NAME: "Apnea.Si"
   })) {
@@ -21,9 +21,25 @@ test("either program sends only to info@apnea.si, no database, Sheets or contact
     t.after(() => { if (old === undefined) delete process.env[k]; else process.env[k] = old; });
   }
   const applicant = { ...entry, email: "tina@example.org", comment: "<img> & opomba" };
+  const localFetch = globalThis.fetch;
   const mock = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    if (String(url).startsWith("data:")) return localFetch(url,init);
     const body = JSON.parse(String(init.body));
     assert.equal(url, "https://api.brevo.com/v3/smtp/email");
+    if (body.to[0].email === applicant.email) {
+      assert.deepEqual(body.to, [{email:applicant.email}]);
+      assert.equal(body.replyTo.email,"info@apnea.si");
+      assert.ok(!body.htmlContent.includes("opomba"));
+      assert.ok(body.textContent.includes("Živjo, Tina,"));
+      assert.match(body.textContent,/Prijava je potrjena, ko prejmemo akontacijo/);
+      assert.equal(body.attachment.length,1);
+      assert.equal(Buffer.from(body.attachment[0].content,"base64").subarray(0,4).toString(),"%PDF");
+      const performance = body.subject.includes("Performance");
+      assert.ok(body.textContent.includes(performance ? "375 EUR" : "120 EUR"));
+      assert.ok(body.textContent.includes(performance ? "187,50 EUR" : "60 EUR"));
+      assert.equal(body.textContent.includes("Millepini"),performance);
+      return Response.json({messageId:"reply"});
+    }
     assert.deepEqual(body.to, [{email:"info@apnea.si"}]);
     assert.ok(body.headers.idempotencyKey);
     if (body.subject === "TEST – Y-40") {
@@ -39,10 +55,19 @@ test("either program sends only to info@apnea.si, no database, Sheets or contact
     }
     return Response.json({messageId: "test"});
   });
-  for (let i=0; i<13; i++) assert.equal(await register(applicant), "saved");
+  assert.equal(await register(applicant), "saved");
   assert.equal(await register({...applicant, program:"izlet"}), "saved");
   assert.equal(await register({...entry,program:"izlet"}), "saved");
-  assert.equal(mock.mock.callCount(),15);
+  const calls = mock.mock.calls.filter(c=>!String(c.arguments[0]).startsWith("data:")).map(c=>JSON.parse(String(c.arguments[1]?.body)));
+  assert.deepEqual(calls.map(c=>c.to[0].email),["info@apnea.si",applicant.email,"info@apnea.si",applicant.email,"info@apnea.si"]);
+  const addresses:string[]=[];
+  mock.mock.mockImplementation(async (_:string,init:RequestInit) => {
+    const email = JSON.parse(String(init.body)).to[0].email;
+    addresses.push(email);
+    return Response.json(email === applicant.email ? {} : {messageId:"received"});
+  });
+  assert.equal(await register(applicant),"manual");
+  assert.deepEqual(addresses,["info@apnea.si",applicant.email,"info@apnea.si"]);
   mock.mock.mockImplementation(async () => Response.json({}));
   assert.equal(await register(applicant),"unavailable");
   mock.mock.mockImplementation(async () => Response.json({}, {status:400}));
