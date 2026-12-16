@@ -13,6 +13,7 @@ export function Y40Signup({ preview, children }: { preview: boolean; children: R
   const [activeForm, setActiveForm] = useState(y40.anchor + "-form");
   const [selected, setSelected] = useState("");
   const [sending, setSending] = useState(false);
+  const [manual, setManual] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const message = useRef<HTMLParagraphElement>(null);
@@ -30,7 +31,8 @@ export function Y40Signup({ preview, children }: { preview: boolean; children: R
     setError("");
     try {
       const status = await submitY40(data);
-      if (status === "saved") {
+      if (status === "saved" || status === "manual") {
+        setManual(status === "manual");
         setSaved(true);
       } else if (status === "invalid") {
         setError("Vpišite ime in priimek, preverite e-naslov in izberite program.");
@@ -55,8 +57,10 @@ export function Y40Signup({ preview, children }: { preview: boolean; children: R
         {saved ? (
           <p ref={activeForm === anchor + "-form" ? message : null} role="status" tabIndex={-1} className="text-navy">
             {preview ? "Preizkus je uspel. Prijava ni bila poslana." :
+              manual ? "Prijavo smo prejeli. Pošiljanja UPN nismo mogli potrditi. Če ga ne prejmete, pišite na info@apnea.si. Prijave ne oddajajte ponovno." :
               selected === "performance" ? "Hvala! Prejeli smo vašo prijavo na Performance delavnico." :
                 "Hvala! Prejeli smo vašo prijavo na enodnevni izlet."}
+            {!preview && <span className="block mt-2">{!manual && "Plačilni nalog UPN smo poslali na vaš e-naslov. "}Prijava je potrjena po prejemu akontacije ({selected === "performance" ? "187,50" : "60"} EUR) ali celotne prijavnine.</span>}
           </p>
         ) : (
           <form id={anchor + "-form"} onSubmit={send} aria-busy={sending}>
