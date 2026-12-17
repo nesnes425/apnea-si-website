@@ -127,6 +127,7 @@ export type TransactionalEmail = {
   text: string;
   html: string;
   replyTo?: { email: string; name?: string };
+  cc?: { email: string; name?: string }[];
   attachments?: EmailAttachment[];
   idempotencyKey?: string;
   tags?: string[];
@@ -145,6 +146,7 @@ async function submitTransactionalEmail(params: TransactionalEmail) {
         name: readEnv("BREVO_FROM_NAME"),
       },
       to: [params.to],
+      cc: params.cc,
       subject: params.subject,
       textContent: params.text,
       htmlContent: params.html,

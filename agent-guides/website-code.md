@@ -75,12 +75,24 @@ would add unnecessary delay.
 
 Only this event's Sanity CTA with href `#prijava-y40` activates both positions
 of the same form. Both programs remain available until the organizer updates
-the notice. There is no seat counter. Brevo first accepts the registration for info@apnea.si, then sends the applicant
-a transactional receipt with the full UPN PDF. The internal notification includes
-the same RF reference. No contact list, database, or spreadsheet write.
-Katarina transfers registrations from email. A delivery review alert refers to an
-existing registration. Check Brevo logs before manually resending. Test addresses
-ending in @example.invalid only generate an internal test message.
+the notice. Brevo first accepts the registration for
+info@apnea.si. Only real Performance submissions then consume a number from the
+server-only counter. The first 14 receive the regular receipt with UPN. From
+number 15 onward, send the pending-place response with Samo in CC, no PDF, and
+no immediate payment request. The one-day trip always receives its normal UPN.
+Tests ending in @example.invalid generate only an internal test message.
+No applicant details go to Supabase or a contact list. Katarina transfers the
+notifications to the private sheet manually. Edits there do not change the counter.
+
+Before enabling this version, apply 20261217140000_y40_performance_count.sql
+once and seed its single row with the verified number of real Performance
+registrations already received. Reconcile the Performance tab and newer Brevo
+notifications, excluding tests and duplicates. Check again at production cutover
+for submissions handled by the preceding version. Never reseed on redeploy.
+This is a count of received registrations, independent of deposits and payments.
+A missing or invalid count requires manual reconciliation. The original notification
+remains in the inbox. Review alerts are not additional registrations. Check Brevo
+logs and the counter before a manual reply. Never charge someone awaiting a place.
 
 For all applicants use the approved club account and program price (375 EUR or
 120 EUR). The QR contains the full amount. Both equal instalments use the same

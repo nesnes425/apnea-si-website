@@ -2,10 +2,11 @@ import { escapeHtml, splitName } from "@/lib/utils";
 import type { TransactionalEmail } from "@/lib/brevo/client";
 import type { Payment, Program } from "./payment";
 import { upnPdf } from "./upn";
+import { siteConfig } from "@/lib/config";
 
-export async function reply(data: {fullName:string; email:string; program:Program}, p: Payment, key:string): Promise<TransactionalEmail> {
+export async function reply(data: {fullName:string; email:string; program:Program}, p: Payment, key:string, mode: "standard" | "waiting" = "standard"): Promise<TransactionalEmail> {
   const performance = data.program === "performance";
-  const pdf = await upnPdf(p, data.fullName);
+  const waiting = performance && mode === "waiting";
   const title = performance ? "Performance delavnica, 7. in 8. februarja" : "Enodnevni izlet, 8. februarja";
   const first = splitName(data.fullName).first;
   const lines: string[] = [];
@@ -23,9 +24,18 @@ export async function reply(data: {fullName:string; email:string; program:Progra
     blocks.push('<p><a style="color:#304a96" href="'+url+'">'+label+'</a></p>');
   }
   paragraph(/^[\p{L}\p{M}'’-]+$/u.test(first) ? "Živjo "+first+"," : "Živjo,");
-  paragraph("iskrena hvala za prijavo na "+p.label+" v Y-40! Zelo se veselim skupnih potopov.");
+  if (waiting) {
+    paragraph("iskrena hvala za prijavo na Performance delavnico v Y-40!");
+    paragraph("Za vsa mesta na delavnici smo že prejeli prijave, vendar še niso vse potrjene. V najkrajšem možnem času vam sporočim, ali se nam lahko pridružite.");
+    paragraph("Za zdaj vam ni treba ničesar plačati.");
+  } else {
+    paragraph("iskrena hvala za prijavo na "+p.label+" v Y-40! Zelo se veselim skupnih potopov.");
+  }
   heading("Plačilo in potrditev prijave");
-  paragraph("V prilogi vam pošiljam plačilni nalog UPN s kodo QR za celotno prijavnino v višini "+p.full+". Poravnate jo lahko v celoti ali v dveh enakih obrokih.");
+  const paymentIntro = waiting
+    ? "Če vam bomo lahko ponudili mesto, vam bom poslal"
+    : "V prilogi vam pošiljam";
+  paragraph(paymentIntro+" plačilni nalog UPN s kodo QR za celotno prijavnino v višini "+p.full+". Poravnate jo lahko v celoti ali v dveh enakih obrokih.");
   paragraph("Prijava je potrjena, ko prejmemo akontacijo v višini "+p.half+" ali celotno prijavnino.");
   paragraph("Če se odločite za dva obroka, po skeniranju kode QR znesek pri vsakem plačilu spremenite na "+p.half+". Obakrat uporabite isti sklic. Drugi obrok poravnajte najkasneje do 22. januarja 2027.");
   heading("Odjava in vračilo prijavnine");
@@ -50,11 +60,17 @@ export async function reply(data: {fullName:string; email:string; program:Progra
   paragraph("Če imate potapljaški certifikat, ga vnesite v sistem. Sicer označite, da se boste potapljali z inštruktorjem.");
   paragraph("O preostalih podrobnostih vas bom sproti obveščal. Če imate kakšno vprašanje, mi kar odgovorite na to sporočilo ali me pokličite. :)");
   paragraph("Lep pozdrav\nSamo Jeranko");
+  const delivery = waiting
+    ? { cc: [{ email: siteConfig.y40.performanceWaitlistCc }] }
+    : { attachments: [{
+        name: "UPN-Y40-"+data.program+".pdf",
+        contentBase64: (await upnPdf(p, data.fullName)).toString("base64"),
+      }] };
   return {
-    subject:"Y-40 – "+title+" 2027 – prejem prijave in plačilo",
+    subject:"Y-40 – "+title+" 2027 – prejem prijave"+(waiting ? "" : " in plačilo"),
     to:{email:data.email},replyTo:{email:"info@apnea.si"},
     html:'<div lang="sl" style="max-width:600px;margin:auto;color:#24354a;font:16px/1.55 Arial,sans-serif">'+blocks.join("")+'</div>',
     text:lines.join("\n\n"),tags:["y40-2027-reply"],idempotencyKey:key,
-    attachments:[{name:"UPN-Y40-"+data.program+".pdf",contentBase64:pdf.toString("base64")}],
+    ...delivery,
   };
 }
