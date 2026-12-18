@@ -75,8 +75,20 @@ const components: PortableTextComponents = {
         (img: { asset?: unknown }) => img?.asset
       );
       if (images.length === 0) return null;
+      // Three per row when the photos fill whole rows of three (3, 6). On phones
+      // a six-photo collage falls back to two per row so the photos stay large.
+      const threePerRow = images.length % 3 === 0;
+      const gridCols =
+        images.length === 3
+          ? "grid-cols-3"
+          : threePerRow
+            ? "grid-cols-2 sm:grid-cols-3"
+            : "grid-cols-2";
+      const sizes = threePerRow
+        ? "(max-width: 640px) 50vw, 250px"
+        : "(max-width: 768px) 50vw, 380px";
       return (
-        <div className="my-8 grid grid-cols-2 gap-3">
+        <div className={`my-8 grid ${gridCols} gap-3`}>
           {images.map(
             (
               img: { _key?: string; asset: { _ref: string }; alt?: string; caption?: string },
@@ -95,7 +107,7 @@ const components: PortableTextComponents = {
                   width={1000}
                   height={1250}
                   className="w-full h-auto"
-                  sizes="(max-width: 768px) 50vw, 380px"
+                  sizes={sizes}
                 />
                 {img.caption && (
                   <figcaption className="mt-2 text-center text-sm italic leading-relaxed text-muted-text">

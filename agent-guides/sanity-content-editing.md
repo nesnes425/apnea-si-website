@@ -271,10 +271,12 @@ Editable:
 Photos (November 18, 2026):
 
 - `featuredImage.caption` shows under the cover photo.
-- Body block `imagePair` ("Dve fotki skupaj (kolaž)") holds exactly two images, each
-  with `alt` and `caption`, shown side by side cropped to 4:5 (hotspot respected). Use
-  it for portrait photos instead of a full-width single image; a landscape photo in a
-  pair is cropped to portrait.
+- Body block `imagePair` ("Kolaž fotk (2–6)") holds 2 to 6 images, each with `alt`
+  and `caption`, cropped to 4:5 (hotspot respected). Two, four or five images show two
+  per row; three or six show three per row (six fall back to two per row on phones).
+  Use it for portrait photos instead of a full-width single image; a landscape photo in
+  a collage is cropped to portrait. December 18, 2026: widened from exactly two to 2–6
+  for the autumn Challenge news collage.
 
 Be careful:
 
