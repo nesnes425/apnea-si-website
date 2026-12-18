@@ -43,13 +43,13 @@ export const blogPost = defineType({
         {
           type: "object",
           name: "imagePair",
-          title: "Dve fotki skupaj (kolaž)",
+          title: "Kolaž fotk (2–6)",
           description:
-            "Dve fotki druga ob drugi, enake višine. Primerno za pokončne fotke.",
+            "Dve fotki druga ob drugi, enake višine, ali kolaž do 6 fotk. Pri 3 ali 6 fotkah so 3 v vrsti (na telefonu pri 6 po 2). Primerno za pokončne fotke.",
           fields: [
             defineField({
               name: "images",
-              title: "Fotki",
+              title: "Fotke",
               type: "array",
               of: [
                 {
@@ -69,7 +69,7 @@ export const blogPost = defineType({
                   ],
                 },
               ],
-              validation: (Rule) => Rule.required().length(2),
+              validation: (Rule) => Rule.required().min(2).max(6),
             }),
           ],
           preview: {
@@ -80,7 +80,7 @@ export const blogPost = defineType({
             prepare({ first, media }) {
               return {
                 title: first || "Dve fotki skupaj",
-                subtitle: "Kolaž dveh fotk",
+                subtitle: "Kolaž fotk",
                 media,
               };
             },
