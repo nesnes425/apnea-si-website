@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { sendTransactionalEmailWithReceipt } from "@/lib/brevo/client";
 import { siteConfig } from "@/lib/config";
 import { escapeHtml } from "@/lib/utils";
+import { readEnv } from "@/lib/env";
+import { supabase } from "@/lib/portal/http";
 import { payment } from "./payment";
 import { z } from "zod";
 
@@ -16,7 +18,19 @@ export const signup = z.object({
 });
 
 type Input = z.output<typeof signup>;
-export type Status = "saved" | "manual" | "invalid" | "unavailable";
+export type Status = "saved" | "manual" | "waiting" | "review" | "invalid" | "unavailable";
+
+async function performanceMode() {
+  // One atomic increment per accepted registration, including concurrent submissions.
+  const position = await supabase<number>(
+    "/rest/v1/rpc/y40_performance_2027_next",
+    readEnv("PORTAL_SUPABASE_SERVICE_KEY"),
+    {},
+  );
+  if (!Number.isSafeInteger(position) || position < 1) throw Error("Unknown Y-40 position");
+  return position > siteConfig.y40.performanceUpnLimit ? "waiting" : "standard";
+}
+
 function notification(data: Input, ticket: string) {
   const program = siteConfig.y40.options.find(o => o.id === data.program)!;
   const test = data.email.toLowerCase().endsWith("@example.invalid");
@@ -53,19 +67,24 @@ export async function register(data: Input): Promise<Status> {
   }
   if (data.email.toLowerCase().endsWith("@example.invalid")) return "saved";
   // The registration is already recorded in the club inbox. Never request a duplicate.
+  let mode: "standard" | "waiting" | "unknown" = "unknown";
   try {
+    mode = data.program === "performance" ? await performanceMode() : "standard";
     const { reply } = await import("./reply");
-    const email = await reply(data, payment(data.program, ticket), randomUUID());
+    const email = await reply(data, payment(data.program, ticket), randomUUID(), mode);
     await sendTransactionalEmailWithReceipt(email);
-    return "saved";
+    return mode === "waiting" ? "waiting" : "saved";
   } catch {
     const alert = notification(data, ticket);
     try {
       await sendTransactionalEmailWithReceipt({
-        ...alert, subject:"Y-40 – preverite dostavo UPN za obstoječo prijavo",
+        ...alert,
+        subject: mode === "unknown" ? "Y-40 – preverite število prijav na Performance in odgovorite ročno"
+          : mode === "waiting" ? "Y-40 – preverite dostavo obvestila o čakanju brez UPN"
+          : "Y-40 – preverite dostavo UPN za obstoječo prijavo",
         idempotencyKey:randomUUID(),tags:["y40-2027-review"],
       });
     } catch { console.warn("Y-40: review email delivery for registration", ticket); }
-    return "manual";
+    return mode === "standard" ? "manual" : "review";
   }
 }

@@ -11,6 +11,8 @@ export const siteConfig = {
     postId: "921cbbd6-687f-479f-86fa-ffa89ff3c653",
     slug: "y40-performance-delavnica-in-izlet-2027",
     anchor: "prijava-y40",
+    performanceUpnLimit: 14,
+    performanceWaitlistCc: "samo.jeranko@apnea.si",
     options: [
       { id: "performance", label: "Performance delavnica", when: "7. in 8. februarja 2027" },
       { id: "izlet", label: "Enodnevni izlet", when: "8. februarja 2027, 12.00–16.00" },
